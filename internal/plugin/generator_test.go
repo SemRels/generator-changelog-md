@@ -30,7 +30,7 @@ func TestGeneratorGenerate(t *testing.T) {
 		},
 	})
 
-	require.Equal(t, "## v1.3.0 (2026-05-25)\n\n### Breaking Changes\n- refactor!: remove deprecated API\n- BREAKING CHANGE: API changed\n\n### Features\n- feat: add new feature ([#123](https://github.com/SemRels/semrel/pull/123))\n\n### Performance Improvements\n- perf: improve cache warmup ([#125](https://github.com/SemRels/semrel/pull/125))\n\n### Bug Fixes\n- fix: resolve issue with X ([#124](https://github.com/SemRels/semrel/pull/124))\n\n### Other Changes\n- docs: update README", output)
+	require.Equal(t, "## v1.3.0 (2026-05-25)\n\n### Breaking Changes\n- refactor!: remove deprecated API\n- BREAKING CHANGE: API changed\n\n### Features\n- feat: add new feature ([#123](https://github.com/SemRels/semrel/pull/123))\n\n### Performance Improvements\n- perf: improve cache warmup ([#125](https://github.com/SemRels/semrel/pull/125))\n\n### Bug Fixes\n- fix: resolve issue with X ([#124](https://github.com/SemRels/semrel/pull/124))", output)
 }
 
 func TestGeneratorGenerateWithCustomSections(t *testing.T) {
@@ -62,7 +62,7 @@ func TestGeneratorGenerateWithCustomSections(t *testing.T) {
 		},
 	}, opts)
 
-	require.Equal(t, "## v1.3.0 (2026-05-25)\n\n### Features\n- feat: add new feature\n\n### Bugfixes\n- fix: resolve issue with X\n\n### Dependencies\n- deps: bump dependency\n\n### Miscellaneous\n- chore: tidy up\n\n### Other Changes\n- refactor: simplify internals", output)
+	require.Equal(t, "## v1.3.0 (2026-05-25)\n\n### Features\n- feat: add new feature\n\n### Bugfixes\n- fix: resolve issue with X\n\n### Dependencies\n- deps: bump dependency\n\n### Miscellaneous\n- chore: tidy up", output)
 }
 
 func TestGeneratorGenerateWithCustomSectionsKeepsBreakingChangesFirst(t *testing.T) {
@@ -130,7 +130,36 @@ func TestGeneratorGenerateFlatMode(t *testing.T) {
 		},
 	}, GenerateOptions{GroupByType: false, LinkPRs: true, LinkCommits: true})
 
-	require.Equal(t, "## v1.3.0 (2026-05-25)\n- feat: add new feature ([#123](https://github.com/SemRels/semrel/pull/123))\n- perf: improve cache warmup\n- docs: update README", output)
+	require.Equal(t, "## v1.3.0 (2026-05-25)\n- feat: add new feature ([#123](https://github.com/SemRels/semrel/pull/123))\n- perf: improve cache warmup", output)
+}
+
+func TestHousekeepingDefaultsAndOverrides(t *testing.T) {
+	t.Parallel()
+
+	for _, typ := range []string{"ci", "chore", "build", "style", "test", "docs", "refactor"} {
+		t.Run(typ, func(t *testing.T) {
+			commit := typ + "(scope): change"
+			opts := DefaultGenerateOptions()
+			section, line := classifyCommit(commit, ReleaseContext{}, opts)
+			require.Empty(t, section)
+			require.Empty(t, line)
+
+			opts.Sections = []SectionRule{{Type: typ, Section: "Custom"}}
+			section, line = classifyCommit(commit, ReleaseContext{}, opts)
+			require.Equal(t, "Custom", section)
+			require.Equal(t, commit, line)
+
+			opts.Sections[0].Hidden = true
+			section, line = classifyCommit(typ+"!: breaking", ReleaseContext{}, opts)
+			require.Equal(t, breakingChangesSection, section)
+			require.NotEmpty(t, line)
+			section, line = classifyCommit(commit+"\n\nBREAKING CHANGE: changed", ReleaseContext{}, opts)
+			require.Equal(t, breakingChangesSection, section)
+			require.NotEmpty(t, line)
+		})
+	}
+	section, _ := classifyCommit("deps: update", ReleaseContext{}, DefaultGenerateOptions())
+	require.Equal(t, otherChangesSection, section)
 }
 
 func TestGeneratorGenerateWithSignature(t *testing.T) {

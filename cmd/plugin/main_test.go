@@ -200,8 +200,7 @@ func TestRunWithCustomSectionsJSON(t *testing.T) {
 	require.Contains(t, stdout.String(), "### Highlights")
 	require.Contains(t, stdout.String(), "feat: add search")
 	require.NotContains(t, stdout.String(), "update README")
-	require.Contains(t, stdout.String(), "### Other Changes")
-	require.Contains(t, stdout.String(), "chore: tidy up")
+	require.NotContains(t, stdout.String(), "chore: tidy up")
 }
 
 func TestRunRejectsInvalidSectionsJSON(t *testing.T) {
