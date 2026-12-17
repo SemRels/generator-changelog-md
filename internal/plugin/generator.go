@@ -119,7 +119,8 @@ type GenerateOptions struct {
 	AIDisclosureSection bool
 	// Sections, when non-empty, overrides the built-in feat/fix/perf→section
 	// mapping used to group changelog entries. Types without a matching rule
-	// fall back to the "Other Changes" section. BREAKING CHANGE commits and
+	// fall back to the "Other Changes" section, except for the default hidden
+	// housekeeping types. BREAKING CHANGE commits and
 	// commits with a "!" marker are always placed in "Breaking Changes"
 	// regardless of Sections.
 	Sections []SectionRule
@@ -320,6 +321,11 @@ func classifyCommit(commit string, ctx ReleaseContext, options GenerateOptions) 
 			return "", ""
 		}
 		return section, header
+	}
+
+	switch commitType {
+	case "ci", "chore", "build", "style", "test", "docs", "refactor":
+		return "", ""
 	}
 
 	if len(options.Sections) > 0 {
