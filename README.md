@@ -78,6 +78,8 @@ instead of using `args`.
 | `link_prs` | `SEMREL_PLUGIN_LINK_PRS` | Optional | Linkify `(#123)` and `#123` pull request references using `SEMREL_REPOSITORY_URL`. | `true` |
 | `link_commits` | `SEMREL_PLUGIN_LINK_COMMITS` | Optional | Linkify 40-character commit SHAs when they appear in commit text and `SEMREL_REPOSITORY_URL` is set. | `true` |
 | `signature` | `SEMREL_PLUGIN_SIGNATURE` | Optional | Append an opt-in footer line linking to `semrel.io` at the end of the generated changelog entry. | `false` |
+| `skip_merge_commits` | `SEMREL_PLUGIN_SKIP_MERGE_COMMITS` | Optional | Leave automatic merge commits (`Merge branch …`, `Merge pull request …`, `Merge remote-tracking branch …`) out of the output. | `true` |
+| `conventional_only` | `SEMREL_PLUGIN_CONVENTIONAL_ONLY` | Optional | List only commits with a Conventional Commits header or a breaking change; everything else is left out instead of landing in Other Changes. | `false` |
 | `ai_disclosure` | `SEMREL_PLUGIN_AI_DISCLOSURE` | Optional | Detect AI co-author trailers and append a badge to AI-assisted commit entries. | `false` |
 | `ai_disclosure_badge` | `SEMREL_PLUGIN_AI_DISCLOSURE_BADGE` | Optional | Badge appended to AI-assisted commit entries. | `🤖` |
 | `ai_disclosure_section` | `SEMREL_PLUGIN_AI_DISCLOSURE_SECTION` | Optional | Append a collapsible list of detected AI-assisted commits; requires AI disclosure. | `false` |
