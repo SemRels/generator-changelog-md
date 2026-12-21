@@ -8,7 +8,13 @@
 
 Generates a Markdown changelog for the current release.
 
-This plugin is distributed as the standalone Go binary `semrel-plugin-generator-changelog-md`. Semrel executes the binary as a subprocess, provides plugin configuration through `SEMREL_PLUGIN_*` environment variables, provides release context through `SEMREL_*` environment variables, reads standard output, and treats exit code `0` as success and any non-zero exit code as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your `$PATH`.
+This plugin is distributed as the standalone Go binary
+`semrel-plugin-generator-changelog-md`. Semrel executes the binary as a
+subprocess, provides plugin configuration through `SEMREL_PLUGIN_*` environment
+variables, provides release context through `SEMREL_*` environment variables,
+reads standard output, and treats exit code `0` as success and any non-zero exit
+code as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your
+`$PATH`.
 
 ## Installation
 
@@ -20,13 +26,15 @@ go install github.com/SemRels/generator-changelog-md/cmd/plugin@latest
 
 ### Docker
 
-Pre-built, multi-platform images (linux/amd64, linux/arm64) are published to the GitHub Container Registry on every release:
+Pre-built, multi-platform images (linux/amd64, linux/arm64) are published to the
+GitHub Container Registry on every release:
 
 ```bash
 docker pull ghcr.io/semrels/generator-changelog-md:latest
 ```
 
-Images are signed with [cosign](https://github.com/sigstore/cosign) and include a full SBOM attestation. Verify the signature:
+Images are signed with [cosign](https://github.com/sigstore/cosign) and include
+a full SBOM attestation. Verify the signature:
 
 ```bash
 cosign verify ghcr.io/semrels/generator-changelog-md:latest \
@@ -48,7 +56,10 @@ plugins:
 
 ## Options
 
-Every option can be set as an entry under `args` in `.semrel.yaml`. semrel passes each entry to the plugin as the environment variable shown in the table, so you can also set that variable directly (for example in your CI environment) instead of using `args`.
+Every option can be set as an entry under `args` in `.semrel.yaml`. semrel
+passes each entry to the plugin as the environment variable shown in the table,
+so you can also set that variable directly (for example in your CI environment)
+instead of using `args`.
 
 | Argument | Environment variable | Required | Description | Default |
 | --- | --- | --- | --- | --- |
@@ -71,9 +82,12 @@ Every option can be set as an entry under `args` in `.semrel.yaml`. semrel passe
 | `changelog_dir` | `SEMREL_PLUGIN_CHANGELOG_DIR` | Optional | Directory for per-release archive files (used with `archive_link: file`). | `changelogs/` |
 | `changelog_file` | `SEMREL_PLUGIN_CHANGELOG_FILE` | Optional | Path to `CHANGELOG.md` that the plugin reads and updates when `SEMREL_PLUGIN_KEEP_RELEASES > 0`. | `CHANGELOG.md` |
 
-semrel core provides `SEMREL_CONTRIBUTORS` automatically. First-contribution flags filter the New Contributors list, and commit counts drive MVP selection.
+semrel core provides `SEMREL_CONTRIBUTORS` automatically. First-contribution
+flags filter the New Contributors list, and commit counts drive MVP selection.
 
-`semrel config init` enables AI disclosure (badges and the collapsible contribution list) and MVP recognition for its default changelog generator. These options remain opt-in for standalone plugin use.
+`semrel config init` enables AI disclosure (badges and the collapsible
+contribution list) and MVP recognition for its default changelog generator.
+These options remain opt-in for standalone plugin use.
 
 ## `SEMREL_*` release context used
 
@@ -88,11 +102,22 @@ semrel core provides `SEMREL_CONTRIBUTORS` automatically. First-contribution fla
 
 ## Example behavior
 
-The plugin renders a Markdown changelog from the release context and commit history, then prints the changelog so semrel can pass it to later plugins. By default it groups entries into Breaking Changes, Features, Performance Improvements, Bug Fixes, and Other Changes. Set `SEMREL_PLUGIN_GROUP_BY_TYPE=false` to emit a flat chronological list instead.
+The plugin renders a Markdown changelog from the release context and commit
+history, then prints the changelog so semrel can pass it to later plugins. By
+default it groups entries into Breaking Changes, Features, Performance
+Improvements, Bug Fixes, and Other Changes. Set
+`SEMREL_PLUGIN_GROUP_BY_TYPE=false` to emit a flat chronological list instead.
 
-Unmapped `ci`, `chore`, `build`, `style`, `test`, `docs`, and `refactor` commits are hidden in both grouped and flat output. Other unmapped types remain in Other Changes. To show a housekeeping type, provide a matching section rule, for example `SEMREL_PLUGIN_SECTIONS_JSON='[{"type":"ci","section":"CI"}]'`. Custom rules replace the built-in section mapping, so include other desired mappings too; the first matching rule wins. Breaking changes remain visible even when their type is hidden.
+Unmapped `ci`, `chore`, `build`, `style`, `test`, `docs`, and `refactor` commits
+are hidden in both grouped and flat output. Other unmapped types remain in Other
+Changes. To show a housekeeping type, provide a matching section rule, for
+example `SEMREL_PLUGIN_SECTIONS_JSON='[{"type":"ci","section":"CI"}]'`. Custom
+rules replace the built-in section mapping, so include other desired mappings
+too; the first matching rule wins. Breaking changes remain visible even when
+their type is hidden.
 
-Set `SEMREL_PLUGIN_SIGNATURE=true` to append this opt-in attribution footer to the generated release entry:
+Set `SEMREL_PLUGIN_SIGNATURE=true` to append this opt-in attribution footer to
+the generated release entry:
 
 ```md
 ---
@@ -101,7 +126,9 @@ Set `SEMREL_PLUGIN_SIGNATURE=true` to append this opt-in attribution footer to t
 
 ### New Contributors
 
-When `SEMREL_PLUGIN_CONTRIBUTORS_JSON` is set, the plugin appends a **New Contributors** section listing first-time contributors with links to their first PR in the release:
+When `SEMREL_PLUGIN_CONTRIBUTORS_JSON` is set, the plugin appends a **New
+Contributors** section listing first-time contributors with links to their first
+PR in the release:
 
 ```
 ### New Contributors
@@ -118,13 +145,16 @@ The JSON format for `SEMREL_PLUGIN_CONTRIBUTORS_JSON`:
 ]
 ```
 
-`login` and `pr` are optional. When `login` is absent the plain `name` is displayed. When `pr` is `0` the PR link is omitted.
+`login` and `pr` are optional. When `login` is absent the plain `name` is
+displayed. When `pr` is `0` the PR link is omitted.
 
 Set `SEMREL_PLUGIN_NEW_CONTRIBUTORS=false` to suppress the section entirely.
 
 ### Changelog compression
 
-Set `SEMREL_PLUGIN_KEEP_RELEASES=3` to keep the last 3 releases fully expanded in `CHANGELOG.md`. Older entries are moved to a **Previous Releases** table (or to separate archive files):
+Set `SEMREL_PLUGIN_KEEP_RELEASES=3` to keep the last 3 releases fully expanded
+in `CHANGELOG.md`. Older entries are moved to a **Previous Releases** table (or
+to separate archive files):
 
 ```
 ## v1.5.0 (2026-06-01)   ← new entry, always shown
@@ -141,9 +171,13 @@ Set `SEMREL_PLUGIN_KEEP_RELEASES=3` to keep the last 3 releases fully expanded i
 | v1.1.0  | 2026-02-01 | [Release](…) |
 ```
 
-Use `SEMREL_PLUGIN_ARCHIVE_LINK=file` to write each archived entry to `changelogs/vX.Y.Z.md` instead (or `both` to do both). `SEMREL_RELEASE_URL` (set by the provider plugin) is used to populate the Release links.
+Use `SEMREL_PLUGIN_ARCHIVE_LINK=file` to write each archived entry to
+`changelogs/vX.Y.Z.md` instead (or `both` to do both). `SEMREL_RELEASE_URL` (set
+by the provider plugin) is used to populate the Release links.
 
-The plugin's `stdout` always contains only the **new release entry** (for release notes passed to provider plugins). The full updated `CHANGELOG.md` is written directly to the file system when `SEMREL_PLUGIN_KEEP_RELEASES > 0`.
+The plugin's `stdout` always contains only the **new release entry** (for
+release notes passed to provider plugins). The full updated `CHANGELOG.md` is
+written directly to the file system when `SEMREL_PLUGIN_KEEP_RELEASES > 0`.
 
 ```
 ### 🏆 MVP
