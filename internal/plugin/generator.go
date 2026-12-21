@@ -89,10 +89,16 @@ type Contributor struct {
 }
 
 type GenerateOptions struct {
-	GroupByType bool
-	LinkPRs     bool
-	LinkCommits bool
-	Signature   bool
+	// SkipMergeCommits drops automatic merge commits ("Merge branch ...",
+	// "Merge pull request ...") from the output. Enabled by default.
+	SkipMergeCommits bool
+	// ConventionalOnly keeps only commits with a Conventional Commits header or
+	// a breaking change. Disabled by default.
+	ConventionalOnly bool
+	GroupByType      bool
+	LinkPRs          bool
+	LinkCommits      bool
+	Signature        bool
 	// NewContributors controls whether a "New Contributors" section is appended.
 	// The section is only rendered when Contributors is non-empty.
 	NewContributors bool
@@ -143,6 +149,7 @@ func New() *Generator {
 
 func DefaultGenerateOptions() GenerateOptions {
 	return GenerateOptions{
+		SkipMergeCommits:    true,
 		GroupByType:         true,
 		LinkPRs:             true,
 		LinkCommits:         true,
@@ -161,6 +168,7 @@ func (g *Generator) Generate(ctx ReleaseContext, options ...GenerateOptions) str
 	if len(options) > 0 {
 		generateOptions = options[0]
 	}
+	ctx.Commits = filterCommits(ctx.Commits, generateOptions)
 
 	var builder strings.Builder
 	fmt.Fprintf(&builder, "## %s (%s)", displayVersion(ctx.Version), g.currentDate().Format("2006-01-02"))

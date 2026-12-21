@@ -37,6 +37,8 @@ func run(stdout, stderr io.Writer, getenv func(string) string, readFile func(str
 	options.LinkPRs = envBool(getenv, "SEMREL_PLUGIN_LINK_PRS", true)
 	options.LinkCommits = envBool(getenv, "SEMREL_PLUGIN_LINK_COMMITS", true)
 	options.Signature = envBool(getenv, "SEMREL_PLUGIN_SIGNATURE", false)
+	options.SkipMergeCommits = envBool(getenv, "SEMREL_PLUGIN_SKIP_MERGE_COMMITS", true)
+	options.ConventionalOnly = envBool(getenv, "SEMREL_PLUGIN_CONVENTIONAL_ONLY", false)
 	options.NewContributors = envBool(getenv, "SEMREL_PLUGIN_NEW_CONTRIBUTORS", true)
 	options.MVP = envBool(getenv, "SEMREL_PLUGIN_MVP", false)
 	options.AIDisclosure = envBool(getenv, "SEMREL_PLUGIN_AI_DISCLOSURE", false)
