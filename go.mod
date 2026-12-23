@@ -3,7 +3,7 @@ module github.com/SemRels/generator-changelog-md
 go 1.27.2
 
 require (
-	github.com/SemRels/semrel-api v0.1.6-0.20261223212625-01a6e81e2ce5
+	github.com/SemRels/semrel-api v0.1.6-0.20261223221617-572e9b3aae87
 	github.com/stretchr/testify v1.12.1
 )
 

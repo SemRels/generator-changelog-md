@@ -15,13 +15,13 @@ import (
 	"github.com/SemRels/semrel-api/sdk"
 )
 
-// generatorServer serves ChangelogGeneratorPlugin.GenerateNotes by running the
-// same logic as the legacy env protocol against an env built from the request.
+// generatorServer serves ChangelogGeneratorPlugin.GenerateNotes. Release
+// context comes only from the request; plugin settings come from its config
+// first and then from SEMREL_PLUGIN_<KEY> process env vars (sdk.Getenv).
 type generatorServer struct {
 	semrelv1.UnimplementedChangelogGeneratorPluginServer
 
 	stderr    io.Writer
-	lookupEnv func(string) (string, bool)
 	readFile  func(string) ([]byte, error)
 	writeFile func(string, []byte, os.FileMode) error
 }
@@ -29,7 +29,6 @@ type generatorServer struct {
 func newGeneratorServer() *generatorServer {
 	return &generatorServer{
 		stderr:    os.Stderr,
-		lookupEnv: os.LookupEnv,
 		readFile:  os.ReadFile,
 		writeFile: os.WriteFile,
 	}
@@ -37,28 +36,15 @@ func newGeneratorServer() *generatorServer {
 
 func (s *generatorServer) GenerateNotes(_ context.Context, req *semrelv1.GenerateNotesRequest) (*semrelv1.GenerateNotesResponse, error) {
 	var stdout bytes.Buffer
-	code := run(&stdout, s.stderr, s.getenv(sdk.EnvFromContext(req.GetCtx())), s.readFile, s.writeFile)
+	code := run(&stdout, s.stderr, sdk.Getenv(req.GetCtx()), s.readFile, s.writeFile)
 
-	// GenerateNotesResponse has no error_message field; an RPC error is the
-	// gRPC equivalent of a non-zero exit code.
+	// GenerateNotesResponse has no error_message field; an RPC error signals
+	// that the plugin failed.
 	if code != 0 {
-		return nil, fmt.Errorf("generator-changelog-md exited with code %d", code)
+		return nil, fmt.Errorf("generator-changelog-md failed with code %d", code)
 	}
 	return &semrelv1.GenerateNotesResponse{
 		Notes:  stdout.String(),
 		Report: &semrelv1.ExecutionReport{Output: stdout.String()},
 	}, nil
-}
-
-// getenv resolves keys from the request first and falls back to the process
-// environment, which the host populates exactly like for the legacy protocol
-// (e.g. SEMREL_RELEASE_URL has no ReleaseContext field).
-func (s *generatorServer) getenv(env map[string]string) func(string) string {
-	return func(key string) string {
-		if v, ok := env[key]; ok {
-			return v
-		}
-		v, _ := s.lookupEnv(key)
-		return v
-	}
 }

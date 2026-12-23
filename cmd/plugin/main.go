@@ -16,7 +16,8 @@ import (
 	"github.com/SemRels/semrel-api/sdk"
 )
 
-// pluginSchemaVersion is the schema version of this plugin's SEMREL_PLUGIN_* env-var contract.
+// pluginSchemaVersion is the schema version of this plugin's settings contract,
+// reported to the core via GetInfo.
 const pluginSchemaVersion = 1
 
 const pluginName = "generator-changelog-md"
@@ -31,16 +32,10 @@ func main() {
 		SchemaVersion:  pluginSchemaVersion,
 		SupportsDryRun: true,
 		Generator:      newGeneratorServer(),
-		Legacy: func() int {
-			return run(os.Stdout, os.Stderr, os.Getenv, os.ReadFile, os.WriteFile)
-		},
 	})
 }
 
 func run(stdout, stderr io.Writer, getenv func(string) string, readFile func(string) ([]byte, error), writeFile func(string, []byte, os.FileMode) error) int {
-	// Emit schema version so semrel core can detect config contract mismatches.
-	_, _ = fmt.Fprintf(stderr, "plugin_schema_version=%d\n", pluginSchemaVersion)
-
 	ctx, err := releaseContextFromEnv(getenv)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, "generator-changelog-md:", err)

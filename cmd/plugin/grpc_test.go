@@ -5,8 +5,13 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
+	"time"
 
 	semrelv1 "github.com/SemRels/semrel-api/api/gen/v1"
 	"github.com/SemRels/semrel-api/sdk"
@@ -14,50 +19,98 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestPluginBinaryServesGRPCAndLegacy(t *testing.T) {
+func TestPluginBinary(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the plugin binary")
 	}
 
 	bin := sdktest.Build(t, ".")
 
-	legacyEnv := map[string]string{
-		"SEMREL_VERSION":        "1.3.0",
-		"SEMREL_REPOSITORY_URL": "https://github.com/SemRels/semrel",
-		"SEMREL_COMMITS":        `["feat: add search (#123)","fix: handle empty input"]`,
-		"SEMREL_CONTRIBUTORS":   `[{"name":"Alice","email":"alice@example.com","commits":2,"firstContribution":true}]`,
-		"SEMREL_PLUGIN_MVP":     "true",
-	}
+	t.Run("without cookie", func(t *testing.T) {
+		res := sdktest.RunWithoutCookie(t, bin)
+		require.Equal(t, sdk.ExitNoCookie, res.ExitCode)
+		require.Contains(t, res.Stderr, pluginName+" is a semrel plugin")
 
-	legacy := sdktest.RunLegacy(t, bin, legacyEnv)
-	require.Equal(t, 0, legacy.ExitCode, legacy.Stderr)
-	require.Contains(t, legacy.Stderr, "plugin_schema_version=1")
-	require.Contains(t, legacy.Stdout, "## v1.3.0")
-	require.Contains(t, legacy.Stdout, "[#123](https://github.com/SemRels/semrel/pull/123)")
-	require.Contains(t, legacy.Stdout, "* Alice made their first contribution")
+		res = sdktest.RunWithoutCookie(t, bin, "--version")
+		require.Equal(t, pluginName+" dev\n", res.Stdout)
+	})
 
 	g := sdktest.StartGRPC(t, bin, nil)
 	ctx := context.Background()
 
-	info, err := g.Metadata().GetInfo(ctx, &semrelv1.GetInfoRequest{})
-	require.NoError(t, err)
-	require.Equal(t, pluginName, info.GetName())
-	require.Equal(t, []semrelv1.PluginCategory{semrelv1.PluginCategory_PLUGIN_CATEGORY_GENERATOR}, info.GetCategories())
-	require.EqualValues(t, pluginSchemaVersion, info.GetSchemaVersion())
-	require.True(t, info.GetSupportsDryRun())
+	t.Run("GetInfo", func(t *testing.T) {
+		info, err := g.Metadata().GetInfo(ctx, &semrelv1.GetInfoRequest{})
+		require.NoError(t, err)
+		require.Equal(t, pluginName, info.GetName())
+		require.Equal(t, []semrelv1.PluginCategory{semrelv1.PluginCategory_PLUGIN_CATEGORY_GENERATOR}, info.GetCategories())
+		require.EqualValues(t, pluginSchemaVersion, info.GetSchemaVersion())
+		require.True(t, info.GetSupportsDryRun())
+	})
 
-	rc := sdk.ContextFromEnv(func(key string) string { return legacyEnv[key] })
-	rc.Config = map[string]string{"mvp": "true"}
-	resp, err := g.Generator().GenerateNotes(ctx, &semrelv1.GenerateNotesRequest{Ctx: rc})
-	require.NoError(t, err)
-	require.Equal(t, legacy.Stdout, resp.GetNotes())
-	require.Equal(t, legacy.Stdout, resp.GetReport().GetOutput())
-
-	_, err = g.Generator().GenerateNotes(ctx, &semrelv1.GenerateNotesRequest{Ctx: &semrelv1.ReleaseContext{
+	rc := &semrelv1.ReleaseContext{
 		Version: "1.3.0",
-		Config:  map[string]string{"sections_json": "not json"},
-	}})
-	require.Error(t, err)
+		RepoUrl: "https://github.com/SemRels/semrel",
+		Commits: []*semrelv1.Commit{
+			{RawMessage: "feat: add search (#123)"},
+			{RawMessage: "fix: handle empty input"},
+		},
+		Contributors: []*semrelv1.Contributor{
+			{Name: "Alice", Email: "alice@example.com", Commits: 2, FirstContribution: true},
+		},
+		Config: map[string]string{"mvp": "true"},
+	}
+
+	t.Run("GenerateNotes matches the internal logic", func(t *testing.T) {
+		var want bytes.Buffer
+		rf, wf := noopFS()
+		require.Equal(t, 0, run(&want, &bytes.Buffer{}, sdk.Getenv(rc), rf, wf))
+
+		resp, err := g.Generator().GenerateNotes(ctx, &semrelv1.GenerateNotesRequest{Ctx: rc})
+		require.NoError(t, err)
+		require.Equal(t, want.String(), resp.GetNotes())
+		require.Equal(t, want.String(), resp.GetReport().GetOutput())
+		require.Contains(t, resp.GetNotes(), "## v1.3.0")
+		require.Contains(t, resp.GetNotes(), "[#123](https://github.com/SemRels/semrel/pull/123)")
+		require.Contains(t, resp.GetNotes(), "* Alice made their first contribution")
+	})
+
+	t.Run("GenerateNotes writes the compressed changelog file", func(t *testing.T) {
+		changelog := filepath.Join(t.TempDir(), "CHANGELOG.md")
+		require.NoError(t, os.WriteFile(changelog, []byte("# Changelog\n\n## v1.2.0 (2026-05-01)\n\n- older\n"), 0o600))
+
+		req := &semrelv1.ReleaseContext{
+			Version: "1.3.0",
+			Commits: []*semrelv1.Commit{{RawMessage: "feat: add search"}},
+			Config:  map[string]string{"keep_releases": "5", "changelog_file": changelog},
+		}
+		resp, err := g.Generator().GenerateNotes(ctx, &semrelv1.GenerateNotesRequest{Ctx: req})
+		require.NoError(t, err)
+
+		written, err := os.ReadFile(changelog)
+		require.NoError(t, err)
+		require.Contains(t, string(written), "## v1.3.0")
+		require.Contains(t, string(written), "## v1.2.0")
+		require.Contains(t, resp.GetNotes(), "## v1.3.0")
+
+		req.DryRun = true
+		req.Version = "1.4.0"
+		_, err = g.Generator().GenerateNotes(ctx, &semrelv1.GenerateNotesRequest{Ctx: req})
+		require.NoError(t, err)
+		unchanged, err := os.ReadFile(changelog)
+		require.NoError(t, err)
+		require.Equal(t, string(written), string(unchanged))
+	})
+
+	t.Run("GenerateNotes reports failures as RPC errors", func(t *testing.T) {
+		_, err := g.Generator().GenerateNotes(ctx, &semrelv1.GenerateNotesRequest{Ctx: &semrelv1.ReleaseContext{
+			Version: "1.3.0",
+			Config:  map[string]string{"sections_json": "not json"},
+		}})
+		require.Error(t, err)
+		require.Eventually(t, func() bool {
+			return strings.Contains(g.Stderr(), "invalid SEMREL_PLUGIN_SECTIONS_JSON")
+		}, 5*time.Second, 50*time.Millisecond, "plugin stderr is forwarded")
+	})
 
 	require.Empty(t, g.RawStdout(), "nothing but the handshake may reach stdout")
 	require.Empty(t, g.Stdout(), "nothing but the handshake may reach stdout")

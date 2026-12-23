@@ -1,5 +1,5 @@
-github.com/SemRels/semrel-api v0.1.6-0.20261223212625-01a6e81e2ce5 h1:Xa6K+2vdk77U2AYFCaPAVwWSfzzW/q+Lgz1s63zYJgY=
-github.com/SemRels/semrel-api v0.1.6-0.20261223212625-01a6e81e2ce5/go.mod h1:VE0J5zD/FjHyxId0w6V5oNVC7OAJd00pkT+8iujayj8=
+github.com/SemRels/semrel-api v0.1.6-0.20261223221617-572e9b3aae87 h1:4EgMT0qf0mZ1dVzF9nL7KLuWbYYg4+yAqju+FDw2iu0=
+github.com/SemRels/semrel-api v0.1.6-0.20261223221617-572e9b3aae87/go.mod h1:VY8IGr5KMPeCcQ3JFYRngvx0uXypqRD+y++d7Y/nH2c=
 github.com/bufbuild/protocompile v0.14.1 h1:iA73zAf/fyljNjQKwYzUHD6AD4R8KMasmwa/FBatYVw=
 github.com/bufbuild/protocompile v0.14.1/go.mod h1:ppVdAIhbr2H8asPk6k4pY7t9zB1OU5DoEw9xY/FUi1c=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
