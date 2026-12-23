@@ -16,6 +16,16 @@ reads standard output, and treats exit code `0` as success and any non-zero exit
 code as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your
 `$PATH`.
 
+## Protocol
+
+The plugin speaks the semrel gRPC plugin protocol (ADR-001, hashicorp/go-plugin
+via the [semrel-api](https://github.com/SemRels/semrel-api) SDK) with
+semrel cores that support it and serves
+`ChangelogGeneratorPlugin.GenerateNotes`; the returned `notes` are exactly what
+the env protocol writes to standard output. With older cores, which do not set
+the go-plugin magic cookie, it falls back to the `SEMREL_*` environment
+protocol described above, unchanged.
+
 ## Installation
 
 ```sh

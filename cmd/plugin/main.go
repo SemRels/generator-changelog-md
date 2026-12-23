@@ -13,13 +13,28 @@ import (
 	"strings"
 
 	plugin "github.com/SemRels/generator-changelog-md/internal/plugin"
+	"github.com/SemRels/semrel-api/sdk"
 )
 
 // pluginSchemaVersion is the schema version of this plugin's SEMREL_PLUGIN_* env-var contract.
 const pluginSchemaVersion = 1
 
+const pluginName = "generator-changelog-md"
+
+// version is overridable at build time via -ldflags "-X main.version=...".
+var version = "dev"
+
 func main() {
-	os.Exit(run(os.Stdout, os.Stderr, os.Getenv, os.ReadFile, os.WriteFile))
+	sdk.Serve(sdk.Plugin{
+		Name:           pluginName,
+		Version:        version,
+		SchemaVersion:  pluginSchemaVersion,
+		SupportsDryRun: true,
+		Generator:      newGeneratorServer(),
+		Legacy: func() int {
+			return run(os.Stdout, os.Stderr, os.Getenv, os.ReadFile, os.WriteFile)
+		},
+	})
 }
 
 func run(stdout, stderr io.Writer, getenv func(string) string, readFile func(string) ([]byte, error), writeFile func(string, []byte, os.FileMode) error) int {
