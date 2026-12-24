@@ -20,8 +20,7 @@ hashicorp/go-plugin via the [semrel-api](https://github.com/SemRels/semrel-api)
 SDK). It serves `ChangelogGeneratorPlugin.GenerateNotes`, which returns the new
 release entry as `notes`, and `MetadataPlugin.GetInfo`.
 
-It requires a semrel core with gRPC plugin support
-([SemRels/semrel#432](https://github.com/SemRels/semrel/pull/432)). The legacy
+It requires semrel 0.33.0 or later. The legacy
 env/stdout/exit-code protocol is no longer supported. Running the binary
 directly prints a hint and exits with code 2; `plugin --version` and
 `plugin --info` print the version and the plugin metadata.
