@@ -9,12 +9,28 @@
 Generates a Markdown changelog for the current release.
 
 This plugin is distributed as the standalone Go binary
-`semrel-plugin-generator-changelog-md`. Semrel executes the binary as a
-subprocess, provides plugin configuration through `SEMREL_PLUGIN_*` environment
-variables, provides release context through `SEMREL_*` environment variables,
-reads standard output, and treats exit code `0` as success and any non-zero exit
-code as failure. Install the binary in `~/.semrel/plugins/` or anywhere on your
-`$PATH`.
+`semrel-plugin-generator-changelog-md`. Install the binary in
+`~/.semrel/plugins/` or anywhere on your `$PATH`; semrel starts it and talks to
+it over gRPC.
+
+## Protocol
+
+The plugin speaks **only** the semrel gRPC plugin protocol (ADR-001,
+hashicorp/go-plugin via the [semrel-api](https://github.com/SemRels/semrel-api)
+SDK). It serves `ChangelogGeneratorPlugin.GenerateNotes`, which returns the new
+release entry as `notes`, and `MetadataPlugin.GetInfo`.
+
+It requires semrel 0.33.0 or later. The legacy
+env/stdout/exit-code protocol is no longer supported. Running the binary
+directly prints a hint and exits with code 2; `plugin --version` and
+`plugin --info` print the version and the plugin metadata.
+
+To try the plugin without a release, run it through semrel:
+
+```sh
+semrel plugin call ./plugin --phase generator --version 1.3.0 \
+  --arg group_by_type=true --arg mvp=true --dry-run
+```
 
 ## Installation
 
@@ -65,9 +81,10 @@ plugins:
 ## Options
 
 Every option can be set as an entry under `args` in `.semrel.yaml`. semrel
-passes each entry to the plugin as the environment variable shown in the table,
-so you can also set that variable directly (for example in your CI environment)
-instead of using `args`.
+passes `args` to the plugin as part of the gRPC release context. You can also
+set the environment variable shown in the table (for example in your CI
+environment) instead of using `args`; `args` take precedence over the
+environment variable.
 
 | Argument | Environment variable | Required | Description | Default |
 | --- | --- | --- | --- | --- |
@@ -92,28 +109,32 @@ instead of using `args`.
 | `changelog_dir` | `SEMREL_PLUGIN_CHANGELOG_DIR` | Optional | Directory for per-release archive files (used with `archive_link: file`). | `changelogs/` |
 | `changelog_file` | `SEMREL_PLUGIN_CHANGELOG_FILE` | Optional | Path to `CHANGELOG.md` that the plugin reads and updates when `SEMREL_PLUGIN_KEEP_RELEASES > 0`. | `CHANGELOG.md` |
 
-semrel core provides `SEMREL_CONTRIBUTORS` automatically. First-contribution
+semrel core provides contributor metadata in the release context automatically. First-contribution
 flags filter the New Contributors list, and commit counts drive MVP selection.
 
 `semrel config init` enables AI disclosure (badges and the collapsible
 contribution list) and MVP recognition for its default changelog generator.
-These options remain opt-in for standalone plugin use.
+These options remain opt-in otherwise.
 
-## `SEMREL_*` release context used
+## Release context used
 
-| Variable | Description |
+The plugin reads the release context only from the gRPC request
+(`ReleaseContext`), never from `SEMREL_*` process environment variables.
+
+| Field | Description |
 | --- | --- |
-| `SEMREL_VERSION` | Resolved release version for the current run. |
-| `SEMREL_TAG_NAME` | Git tag name semrel will create or publish. |
-| `SEMREL_NEXT_VERSION` | Next version computed by semrel for the release. |
-| `SEMREL_CURRENT_VERSION` | Current version before the new release is applied. |
-| `SEMREL_BRANCH` | Git branch associated with the current release run. |
-| `SEMREL_REPOSITORY_URL` | Repository URL used to build pull request and commit hyperlinks. |
+| `version` / `next_version` / `tag_name` | Resolved release version for the current run (first non-empty). |
+| `current_version` | Current version before the new release is applied. |
+| `branch` | Git branch associated with the current release run. |
+| `repo_url` | Repository URL used to build pull request and commit hyperlinks. |
+| `commits` | Commit messages rendered into the changelog. |
+| `contributors` | Contributor metadata for the New Contributors and MVP sections. |
+| `dry_run` | Skip writing `CHANGELOG.md` and archive files. |
 
 ## Example behavior
 
 The plugin renders a Markdown changelog from the release context and commit
-history, then prints the changelog so semrel can pass it to later plugins. By
+history, then returns the changelog so semrel can pass it to later plugins. By
 default it groups entries into Breaking Changes, Features, Performance
 Improvements, Bug Fixes, and Other Changes. Set
 `SEMREL_PLUGIN_GROUP_BY_TYPE=false` to emit a flat chronological list instead.
@@ -182,10 +203,10 @@ to separate archive files):
 ```
 
 Use `SEMREL_PLUGIN_ARCHIVE_LINK=file` to write each archived entry to
-`changelogs/vX.Y.Z.md` instead (or `both` to do both). `SEMREL_RELEASE_URL` (set
-by the provider plugin) is used to populate the Release links.
+`changelogs/vX.Y.Z.md` instead (or `both` to do both). `SEMREL_RELEASE_URL`, if set in
+the plugin's environment, is used to populate the Release links.
 
-The plugin's `stdout` always contains only the **new release entry** (for
+The returned `notes` always contain only the **new release entry** (for
 release notes passed to provider plugins). The full updated `CHANGELOG.md` is
 written directly to the file system when `SEMREL_PLUGIN_KEEP_RELEASES > 0`.
 
